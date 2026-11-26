@@ -123,12 +123,18 @@ function specRows(specsDir: string) {
     });
 }
 
+/** What an extended implemented spec puts after the number or bullet of each line it adds, changes or drops: what is left to build. */
+export const AMEND_MARK = /\[(new|changed|removed)\]/;
+
+/** The Status as shown to the user: `*` marks a spec of `Implemented/` being extended, part of it already runs. */
+export const shownStatus = (status: string, folder: string) => (folder === "Implemented" && status !== "Implemented" ? `${status}*` : status);
+
 /** One line per spec, Refused/ and Obsolete/ included: number, Status, Last verified with its age, name. */
 export function specTable(specsDir: string, today: string): string[] {
-  return specRows(specsDir).map(({ num, name, status, verified: d }) => {
+  return specRows(specsDir).map(({ num, name, status, folder, verified: d }) => {
     const age = /^\d{4}-\d{2}-\d{2}$/.test(d) ? ` (${Math.max(0, Math.round((Date.parse(today) - Date.parse(d)) / 864e5))} d ago)` : "";
     const verified = d ? `verified ${d}${age}` : "never verified";
-    return `${num}  ${status.padEnd(11)}  ${verified.padEnd(32)}  ${name}`;
+    return `${num}  ${shownStatus(status, folder).padEnd(11)}  ${verified.padEnd(32)}  ${name}`;
   });
 }
 
@@ -142,7 +148,7 @@ export interface SpecChoice {
 
 /** One picker entry per spec, Refused/ and Obsolete/ included: `0001 · Agreed · login`. */
 export function specChoices(specsDir: string): SpecChoice[] {
-  return specRows(specsDir).map(({ num, name, status, folder }) => ({ num, status, folder, label: `${num} · ${status} · ${name}`, arg: num }));
+  return specRows(specsDir).map(({ num, name, status, folder }) => ({ num, status, folder, label: `${num} · ${shownStatus(status, folder)} · ${name}`, arg: num }));
 }
 
 /** Spec picker cursor after ↑ or ↓: both wrap around, ↑ on the first spec to the last and ↓ on the last to the first. */

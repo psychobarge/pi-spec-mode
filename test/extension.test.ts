@@ -347,6 +347,35 @@ test("editing an Agreed spec puts it back to Draft and bumps Version", async () 
   assert.match(readFileSync(join(h.cwd, "specs/0001_spec_x.md"), "utf8"), new RegExp(`\\| Version \\| ${before + 2} \\|`));
 });
 
+test("extending an implemented spec in spec mode puts it back to Draft in Implemented/, Version + 1; verify leaves it Implemented", async () => {
+  const h = harness();
+  await h.fire("session_start");
+  mkdirSync(join(h.cwd, "specs/Implemented"), { recursive: true });
+  const p = join(h.cwd, "specs/Implemented/0001_spec_x.md");
+  const implemented = FILLED.replace("| Status | Draft |", "| Status | Implemented |");
+  const edit = async (id: string, next: string) => {
+    const ev = { toolName: "edit", toolCallId: id, input: { path: "specs/Implemented/0001_spec_x.md" }, isError: false };
+    await h.fire("tool_call", ev);
+    writeFileSync(p, next);
+    await h.fire("tool_result", ev);
+    return readFileSync(p, "utf8");
+  };
+  writeFileSync(p, implemented);
+  await h.commands.spec.handler("start", h.ctx);
+  const before = Number(/\| Version \| (\d+) \|/.exec(FILLED)![1]);
+  const md = await edit("e1", `${implemented}\nA new rule.\n`);
+  assert.match(md, /\| Status \| Draft \|/);
+  assert.match(md, new RegExp(`\\| Version \\| ${before + 1} \\|`));
+  assert.match(h.notes.at(-1)!, /changed: back to Draft/);
+  // The footer marks a spec of Implemented/ that is no longer Implemented.
+  assert.match(h.status()!, /0001 · Draft\*/);
+  await h.commands.spec.handler("exit", h.ctx);
+  // A verify run fixing an implemented spec to match the code keeps it Implemented.
+  writeFileSync(p, implemented);
+  await h.commands.spec.handler("verify 1", h.ctx);
+  assert.match(await edit("v1", `${implemented}\nRenamed.\n`), /\| Status \| Implemented \|/);
+});
+
 test("plan mode active blocks spec mode; spec mode answers plan mode's mutex", async () => {
   const h = harness();
   await h.fire("session_start");
@@ -369,7 +398,7 @@ test("verify run: picks the two oldest, uses its contract, returns to previous m
     writeFileSync(join(h.cwd, "specs", f), `| Status | Agreed |\n| Last verified | ${d} |\n`);
   await h.commands.spec.handler("verify", h.ctx);
   // The picker ticks the two oldest from the start: Enter alone keeps the old /spec verify.
-  assert.deepEqual(h.offered[0], ["▶ verify 2 selected", "[ ] 0001 · Agreed · a", "[x] 0002 · Agreed · b", "[x] 0003 · Agreed · c"]);
+  assert.deepEqual(h.offered[0], ["▶ verify 2 selected", "[ ] 0001 · Agreed · a", "[x] 0002 · Agreed · b", "[x] 0003 · Agreed* · c"]);
   assert.equal(h.sent.user.length, 1);
   assert.match(h.sent.user[0], /^Verify `specs\/0002_spec_b\.md`, `specs\/Implemented\/0003_spec_c\.md`, and no other spec\./);
   assert.equal(h.status(), "✎ spec-mode verify");
@@ -586,18 +615,34 @@ test("/spec agree <spec> refuses an implemented spec", async () => {
 });
 
 test("an implemented spec extended back to Draft is agreed again by number or from the menu", async () => {
-  const h = harness({ picks: ["agree", "0001 · Draft · a"] });
+  const h = harness({ picks: ["agree", "0001 · Draft* · a"] });
+  await h.fire("session_start");
+  mkdirSync(join(h.cwd, "specs/Implemented"), { recursive: true });
+  const p = join(h.cwd, "specs/Implemented/0001_spec_a.md");
+  const extended = FILLED.replace("1. Picking Dark", "1. [changed] Picking Dark");
+  writeFileSync(p, extended);
+  await h.commands.spec.handler("", h.ctx);
+  assert.deepEqual(h.offered[1], ["0001 · Draft* · a"]);
+  assert.match(readFileSync(p, "utf8"), /\| Status \| Agreed \|/);
+  writeFileSync(p, extended);
+  await h.commands.spec.handler("agree 1", h.ctx);
+  assert.match(readFileSync(p, "utf8"), /\| Status \| Agreed \|/);
+  assert.match(h.notes.at(-1)!, /0001 agreed/);
+});
+
+test("/spec agree refuses an extended implemented spec whose new, changed or dropped lines are not marked", async () => {
+  const h = harness();
   await h.fire("session_start");
   mkdirSync(join(h.cwd, "specs/Implemented"), { recursive: true });
   const p = join(h.cwd, "specs/Implemented/0001_spec_a.md");
   writeFileSync(p, FILLED);
-  await h.commands.spec.handler("", h.ctx);
-  assert.deepEqual(h.offered[1], ["0001 · Draft · a"]);
-  assert.match(readFileSync(p, "utf8"), /\| Status \| Agreed \|/);
-  writeFileSync(p, FILLED);
   await h.commands.spec.handler("agree 1", h.ctx);
-  assert.match(readFileSync(p, "utf8"), /\| Status \| Agreed \|/);
-  assert.match(h.notes.at(-1)!, /0001 agreed/);
+  assert.match(h.notes.at(-1)!, /Cannot agree[\s\S]*\[new\], \[changed\] or \[removed\]/);
+  assert.match(readFileSync(p, "utf8"), /\| Status \| Draft \|/);
+  // Outside Implemented/, a spec has nothing built yet: no mark needed.
+  writeFileSync(join(h.cwd, "specs/0002_spec_b.md"), FILLED);
+  await h.commands.spec.handler("agree 2", h.ctx);
+  assert.match(h.notes.at(-1)!, /0002 agreed/);
 });
 
 test("/spec agree <spec> uses the same template checks as the footer spec", async () => {
@@ -1160,9 +1205,9 @@ test("only an Agreed spec found built by verify becomes Implemented: an agent wr
   assert.match(await write("w1", "specs/0001_spec_a.md", IMPL), /\| Status \| Draft \|/);
   assert.match(h.notes.at(-1)!, /only an Agreed spec found built/);
   assert.match(await write("e2", "specs/0001_spec_a.md", IMPL), /\| Status \| Draft \|/);
-  // An Implemented spec edited in spec mode keeps its status: it is not newly set.
+  // An Implemented spec extended in spec mode has rules not built yet: back to Draft.
   writeFileSync(join(h.cwd, "specs/0002_spec_b.md"), IMPL);
-  assert.match(await write("e3", "specs/0002_spec_b.md", `${IMPL}\nA new rule.\n`), /\| Status \| Implemented \|/);
+  assert.match(await write("e3", "specs/0002_spec_b.md", `${IMPL}\nA new rule.\n`), /\| Status \| Draft \|/);
   await h.commands.spec.handler("exit", h.ctx);
   // Verify run: a Draft spec set to Implemented stays Draft.
   await h.commands.spec.handler("verify 1", h.ctx);
@@ -1442,4 +1487,28 @@ test("verify checks implemented specs against the code, draft and agreed ones ag
   assert.match(c, /- Implemented: against the code/);
   // A rule not built yet is the normal state of an Agreed spec: reporting it as unverified is noise.
   assert.match(c, /- Draft or Agreed: .*a rule the code does not do is expected, never a finding.*against the other specs/);
+  // An implemented spec being extended: what already runs is still checked against the code.
+  assert.match(c, /- Draft or Agreed in `specs\/Implemented\/`: .*An unmarked claim is checked against the code and must match/);
+  // The marks say what is left to build; once built, they and the dropped lines go.
+  assert.match(c, /`\[removed\]` is behaviour to drop, the code still doing it is expected/);
+  assert.match(c, /delete its `\[removed\]` lines and the marks/);
+});
+
+test("implement asks only for the rules not built yet when the spec is an extended implemented one", async () => {
+  const { implementRequest } = await import("../src/prompts.ts");
+  const extended = implementRequest("specs/Implemented/0001_spec_a.md", "specs");
+  assert.match(extended, /plan only the lines marked `\[new\]` or `\[changed\]`, and the removal of what `\[removed\]` lines describe/);
+  assert.match(extended, /deletes the `\[removed\]` lines and the marks/);
+  assert.match(extended, /keeping the spec in `specs\/Implemented\/`/);
+  const fresh = implementRequest("specs/0001_spec_a.md", "specs");
+  assert.doesNotMatch(fresh, /plan only the rules/);
+  assert.match(fresh, /moving the spec to `specs\/Implemented\/`/);
+});
+
+test("the spec contract keeps an extended spec in Implemented/ and reads it for conflicts", async () => {
+  const { specContract } = await import("../src/prompts.ts");
+  const c = specContract({ specsDir: "specs", today: "2026-11-26", next: "0002", language: "English", template: "", specs: [], yolo: false });
+  assert.match(c, /An implemented spec you extend stays in `specs\/Implemented\/`: edit it there, never move it/);
+  assert.match(c, /put `\[new\]` or `\[changed\]` right after the number or bullet of each line you add or change.*keep a dropped line marked `\[removed\]`/);
+  assert.match(c, /read in full the Agreed and Implemented specs, and any spec in `specs\/Implemented\/`/);
 });

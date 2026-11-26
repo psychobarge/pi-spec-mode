@@ -46,7 +46,9 @@ the moment it is over. Plain words, no internal names.*
 ## 5. Rules
 
 *Behaviour, numbered so it can be referred to. Each rule is observable from the
-outside: something happens, or nothing happens.*
+outside: something happens, or nothing happens. Extending an implemented spec:
+`[new]`, `[changed]` or `[removed]` after the number of each line it touches,
+here and in every section, until it is implemented.*
 
 1. <...>
 

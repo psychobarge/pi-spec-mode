@@ -5,7 +5,7 @@ import { type ExtensionAPI, type ExtensionContext, ExtensionSelectorComponent, g
 import { Type } from "typebox";
 import {
   emptySections, getField, isInside, isReadOnlyCommand, leftovers, listSpecs, missingSections,
-  nextSpecNumber, obsoleteSpec, obsoleteSpecs, pickerMove, purgeSpecs, refuseSpec, resolveSpec, restoreSpec, SPEC_FILE, setField, settingError, specChoices, specRefs, type SpecChoice, specSummary, specTable, sweepArchived, today, verifyQueue, withSetting,
+  nextSpecNumber, obsoleteSpec, obsoleteSpecs, pickerMove, purgeSpecs, refuseSpec, resolveSpec, restoreSpec, AMEND_MARK, SPEC_FILE, setField, settingError, shownStatus, specChoices, specRefs, type SpecChoice, specSummary, specTable, sweepArchived, today, verifyQueue, withSetting,
 } from "./core.ts";
 import { implementRequest, NORMAL_CONTRACT, specContract, templateRequest, verifyContract, verifyRequest } from "./prompts.ts";
 
@@ -179,7 +179,7 @@ export default function specMode(pi: ExtensionAPI) {
     if (state.mode === "verify") text = `${mode} verify`;
     else if (state.mode === "spec") {
       const status = state.spec && specStatus(ctx, state.spec);
-      text = status ? `${mode} ${basename(state.spec!).slice(0, 4)} · ${status}` : mode;
+      text = status ? `${mode} ${basename(state.spec!).slice(0, 4)} · ${shownStatus(status, basename(dirname(state.spec!)))}` : mode;
     }
     // mdLink is the blue of the built-in themes; accent is violet and reads as plan mode
     ctx.ui.setStatus("spec-mode", text && ctx.ui.theme.fg("mdLink", text));
@@ -247,6 +247,8 @@ export default function specMode(pi: ExtensionAPI) {
     const tpl = template(ctx);
     const problems = [...missingSections(md, tpl).map((h) => `missing section "${h}"`), ...emptySections(md).map((h) => `empty section "${h}": write "None" if nothing applies`), ...leftovers(md, tpl)];
     if (getField(md, "Status") === undefined) problems.push(`missing header row "Status"`); // setField would silently do nothing
+    // Without the marks, verify and plan mode cannot tell the lines still to build from those already running.
+    if (basename(dirname(p)) === "Implemented" && !AMEND_MARK.test(md)) problems.push("an implemented spec being extended marks each line it adds, changes or drops with [new], [changed] or [removed]");
     if (!problems.length) writeFileSync(p, setField(md, "Status", "Agreed"));
     return problems;
   }
@@ -703,13 +705,15 @@ export default function specMode(pi: ExtensionAPI) {
     // (plan mode, the other way there, runs with spec mode off).
     const selfImplemented = getField(md, "Status") === "Implemented" && getField(before, "Status") !== "Implemented" && !(state.mode === "verify" && wasAgreed);
     const selfAgreed = (isAgreed && !wasAgreed) || selfImplemented;
+    // An implemented spec extended in spec mode has rules the code does not run yet: it is agreed and implemented again.
+    const reopened = state.mode === "spec" && getField(before, "Status") === "Implemented";
     // Rule 2: a changed Agreed spec must be agreed again. A verify run may still move it to another status (Implemented).
-    const changed = wasAgreed && (state.mode === "spec" || (isAgreed && unstamped(before) !== unstamped(md)));
+    const changed = reopened || (wasAgreed && (state.mode === "spec" || (isAgreed && unstamped(before) !== unstamped(md))));
     if (selfAgreed || changed) {
       // A verify run fixes a spec to match the code: a self-agreed one keeps the status it had (Implemented stays Implemented).
       md = setField(md, "Status", selfAgreed && state.mode === "verify" ? getField(before, "Status") || "Draft" : "Draft");
       // From the Version before the edit: an edit that already bumped it is not bumped twice.
-      if (wasAgreed) md = setField(md, "Version", String((Number(getField(before, "Version")) || 1) + 1));
+      if (wasAgreed || reopened) md = setField(md, "Version", String((Number(getField(before, "Version")) || 1) + 1));
       writeFileSync(abs, md);
       // Only a real change retires an Agreed spec; a run that just stamps `Last verified` keeps it Agreed and is not offered.
       if (changed && state.mode === "verify") save(ctx, { ...state, drafts: [...new Set([...(state.drafts ?? []), p])] });

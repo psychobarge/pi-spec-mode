@@ -195,6 +195,13 @@ test("specChoices: one picker entry per spec, Refused/ included, number as argum
   assert.deepEqual(specChoices(specsDir({})), []);
 });
 
+test("an implemented spec being extended shows its Status with a star in the table and the picker, raw status kept", () => {
+  const dir = specsDir({ "Implemented/0001_spec_a.md": spec("Agreed", ""), "0002_spec_b.md": spec("Draft", "") });
+  assert.match(specTable(dir, "2026-11-26")[0], /^0001 +Agreed\* /);
+  assert.match(specTable(dir, "2026-11-26")[1], /^0002 +Draft /);
+  assert.deepEqual(specChoices(dir).map((c) => [c.status, c.label]), [["Agreed", "0001 · Agreed* · a"], ["Draft", "0002 · Draft · b"]]);
+});
+
 test("specSummary: H1 title and the first line of Goal, capped", () => {
   assert.equal(specSummary("# 0003 Spec: Offline mode\n\n## 2. Goal\n\nThe app works without network.\nmore\n"), "Offline mode: The app works without network.");
   assert.equal(specSummary("# 0003 Spec: Offline mode\n\n## Problem\n\nx\n"), "Offline mode");
