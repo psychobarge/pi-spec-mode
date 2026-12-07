@@ -45,7 +45,7 @@ Commands that take a spec accept its number (`/spec agree 0003`) or file name. T
 - The footer shows `✎ spec-mode 0003 · Draft` (`✎ spec-mode (YOLO) 0003 · Draft` when the `yolo` setting is on).
 - The agent reads the whole project, runs only read-only shell commands, and writes only Markdown files in the specs folder — unless the `yolo` setting is on (see Settings).
 - It asks you decisions through `spec_question`, and calls `spec_complete` when the spec is ready: you then pick **Agree**, **Keep discussing** or **Leave**.
-- Before that, it checks the new spec against the existing ones (titles and goals, plus a full read of related `Agreed` / `Implemented` specs) and asks about any contradiction.
+- Before that, it checks the new spec against the existing ones (titles and goals, plus a full read of related `Agreed` / `Implemented` specs and of any spec in `specs/Implemented/`) and asks about any contradiction.
 - It cannot agree a spec or mark one `Implemented` itself; that stays your call.
 - The `/spec` menu only offers `list` and `exit`, plus `agree`, `verify` and `refuse` for the spec in progress once it is written. `verify_oldest`, `implement`, `restore`, `obsolete`, `purge`, `template`, `settings` and refusing or verifying another spec are refused until `/spec exit`.
 
@@ -58,6 +58,7 @@ flowchart LR
     start(( )) -->|/spec request| Draft
     Draft["<b>Draft</b><br/>spec_question, edits"] -->|/spec agree| Agreed
     Agreed -->|spec edited| Draft
+    Implemented -->|extended in spec mode| Draft
     Agreed -->|"/spec implement,<br/>then plan mode"| Implemented["<b>Implemented</b><br/>specs/Implemented/"]
     Draft -->|/spec refuse| Refused
     Agreed -->|/spec refuse| Refused
@@ -67,11 +68,12 @@ flowchart LR
 ```
 
 - Setting `Status` to `Refused` or `Obsolete` by hand moves the file too.
+- Extending an implemented spec in spec mode puts it back to `Draft` (Version + 1) and leaves it in `specs/Implemented/`. Each line it adds or changes is marked `[new]` or `[changed]` after its number or bullet, and a dropped line stays, marked `[removed]`: `/spec agree` refuses it without marks. `/spec implement` then plans only the marked lines and removes the marks (and the `[removed]` lines) at the end. Until then `/spec list`, the picker and the footer show its status with a star (`Draft*`, `Agreed*`): part of it already runs.
 - A spec number is never reused, even after `/spec purge` (it records the last one in `specs/.last_purged`: commit it).
 
 ### Verify
 
-`/spec verify` checks an `Implemented` spec against the code, and a `Draft` or `Agreed` spec against the other specs (contradictions, duplicates, missing dependencies): a rule not built yet is not reported. It fixes any spec that drifted. Refused and obsolete specs are skipped.
+`/spec verify` checks an `Implemented` spec against the code, and a `Draft` or `Agreed` spec against the other specs (contradictions, duplicates, missing dependencies): a rule not built yet is not reported. An implemented spec being extended (`Draft*`, `Agreed*`) gets both: its unmarked lines are checked against the code, its `[new]` and `[changed]` ones against the other specs, and a `[removed]` behaviour still in the code is not reported. It fixes any spec that drifted. Refused and obsolete specs are skipped.
 
 - `/spec verify` (or `verify` in the `/spec` menu) opens a list of the specs with the `verifyCount` verified longest ago already ticked: Enter on a spec ticks or unticks it, Enter on the first line starts the run. Without an interactive UI, it checks those `verifyCount` specs.
 - `/spec verify_oldest` checks those `verifyCount` specs directly, without the list.

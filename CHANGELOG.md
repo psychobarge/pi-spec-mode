@@ -1,5 +1,19 @@
 # Changelog
 
+## unreleased
+
+### Fixed
+
+- Extending an implemented spec in spec mode left its `Status` at `Implemented` (or at whatever the agent wrote, like "Partially implemented"), so `/spec verify` reported its new rules as broken code and `/spec agree` / `/spec implement` did not offer it. It now goes back to `Draft` with Version + 1 and stays in `specs/Implemented/`, and the agent is told not to move it.
+- `/spec verify` checked such a spec (`Draft` or `Agreed` in `specs/Implemented/`) only against the other specs, so the part already built was no longer checked against the code.
+- `/spec implement` on such a spec asked plan mode for the whole spec and to move it to `specs/Implemented/`, where it already is.
+- In spec mode, the conflict check now also reads related specs of `specs/Implemented/` that are back to `Draft` or `Agreed`.
+
+### Changed
+
+- Extending an implemented spec now marks each added or changed line `[new]` or `[changed]` and keeps a dropped one marked `[removed]`, so verify and plan mode know what is left to build: verify checks only the unmarked lines against the code, `/spec implement` plans only the marked ones and removes the marks when done, and `/spec agree` refuses an extended spec without marks. The spec template says so in its Rules hint.
+- `/spec list`, the spec picker and the footer show the status of an implemented spec being extended with a star (`Draft*`, `Agreed*`).
+
 ## 1.1.1
 
 ### Changed

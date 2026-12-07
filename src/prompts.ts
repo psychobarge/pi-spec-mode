@@ -1,3 +1,5 @@
+import { basename, dirname } from "node:path";
+
 export const SPEC_MARKER = "[PI SPEC MODE CONTRACT v1: SPEC]";
 export const VERIFY_MARKER = "[PI SPEC MODE CONTRACT v1: VERIFY]";
 export const NORMAL_CONTRACT = `[PI SPEC MODE CONTRACT v1: NORMAL]
@@ -30,7 +32,7 @@ ${c.yolo
 - Never write code, tests or implementation plans.`}
 
 Writing the spec:
-- New file: \`${c.specsDir}/${c.next}_spec_<feature>.md\`, <feature> in snake_case, H1 \`# ${c.next} Spec: <Feature name>\`. Never overwrite an existing spec: if one exists for this feature, ask whether to extend it or create a new one. A Draft spec for the same feature is continued, not duplicated.
+- New file: \`${c.specsDir}/${c.next}_spec_<feature>.md\`, <feature> in snake_case, H1 \`# ${c.next} Spec: <Feature name>\`. Never overwrite an existing spec: if one exists for this feature, ask whether to extend it or create a new one. A Draft spec for the same feature is continued, not duplicated. An implemented spec you extend stays in \`${c.specsDir}/Implemented/\`: edit it there, never move it; spec mode puts it back to Draft. In it, put \`[new]\` or \`[changed]\` right after the number or bullet of each line you add or change (rule, Feedback item, number row), and keep a dropped line marked \`[removed]\` instead of deleting it. The marks stay in English, in any language, and are kept until it is implemented: /spec agree refuses an extended spec without them.
 - Follow the template below exactly: same sections, same order, "None" for an empty section, no placeholders or italic hints left.
 - Header: Status Draft, Creation date and Last verified both ${c.today}, Version 1, Implementation date empty.
 - Short: a few pages, one line per rule, no repetition. Rules are numbered and observable by using the feature. Numbers are targets with a reason.
@@ -38,7 +40,7 @@ Writing the spec:
 - Read the code only to understand current behaviour.
 - Ask only real decisions, never what the project already tells you, with spec_question. No "TBD", no open-questions section.
 - Never set Status to Agreed yourself: only the user agrees a spec.
-- Before spec_complete, check for conflicts: from the existing specs list below (title and goal only), read in full the Agreed and Implemented specs that touch the same feature or behaviour, and ask with spec_question about any rule of yours that contradicts one of theirs. Do not read the others.
+- Before spec_complete, check for conflicts: from the existing specs list below (title and goal only), read in full the Agreed and Implemented specs, and any spec in \`${c.specsDir}/Implemented/\`, that touch the same feature or behaviour, and ask with spec_question about any rule of yours that contradicts one of theirs. Do not read the others.
 - When the spec is complete and every question is answered, call spec_complete with its path, then stop.
 ${c.current ? `\nCurrent spec: \`${c.current}\` — re-read it before every change; the user may edit it by hand.\n` : ""}
 Specs in \`${c.specsDir}/Refused/\` were refused by the user: ignore them, never use or extend them.
@@ -68,6 +70,7 @@ ${yolo
 For each spec, read it in full, then check one claim at a time (every numbered rule, every Feedback item, every number stated as behaviour). What a claim is checked against depends on the spec's Status:
 - Implemented: against the code. The header too: Implemented while rules no longer match = rotted. A claim you cannot check counts as unverified, not passing.
 - Draft or Agreed: the feature is not built yet, so a rule the code does not do is expected, never a finding. Check it against the other specs of \`${specsDir}/\` (Draft, Agreed and Implemented): a rule contradicting another spec, the same behaviour specified twice with different values or names, a rule depending on behaviour no spec and no code provides, two rules of the spec contradicting each other. Read the code only where a rule states current behaviour ("as today", an existing name or value): that statement must hold. Header: Agreed while the feature already runs in full = drifted.
+- Draft or Agreed in \`${specsDir}/Implemented/\`: an implemented spec being extended, part of it already runs. An unmarked claim is checked against the code and must match, as for Implemented. A line marked \`[new]\` or \`[changed]\` is the extension, checked as for Draft or Agreed; a line marked \`[removed]\` is behaviour to drop, the code still doing it is expected. When every marked line holds in the code, the spec becomes Implemented: delete its \`[removed]\` lines and the marks. An Implemented spec with marks left = rotted: same fix.
 
 Act:
 - Working code, spec wrong (renamed, moved, changed value, status or Implementation date stale): fix the spec. Working implemented behaviour is not a bug.
@@ -75,7 +78,7 @@ Act:
 - A rule itself must change (new or dropped behaviour, different design): ask the user first with spec_question.
 - Undecidable: report it.
 Status only moves forward: Agreed whose rules all run → Implemented. Never set Agreed or Draft: a spec fixed to match the code keeps its status. An Agreed spec you edit is put back to Draft by spec mode itself, and the user is asked whether to agree it again once the run ends; never set Agreed yourself.
-Never invent, delete or renumber a rule; never rewrite a section for style. Never set Status to Refused or Obsolete: only the user does.
+Never invent, delete or renumber a rule (except the \`[removed]\` lines above); never rewrite a section for style. Never set Status to Refused or Obsolete: only the user does.
 ${obsoleteRule(specsDir)}
 
 Stamp: only on a spec fully checked, set \`| Last verified | ${today} |\`. Bump Version only when the content changed.
@@ -95,6 +98,8 @@ Write no file but \`${templatePath}\`.`;
 }
 
 export function implementRequest(specPath: string, specsDir: string): string {
-  return `Implement the agreed spec \`${specPath}\`. Read it and the code its rules land on, then plan the implementation; the plan is the spec implemented, do not restate or rewrite the spec. The plan must end by moving the spec to \`${specsDir}/Implemented/\` and setting in its header \`| Status | Implemented |\`, \`| Implementation date | <day of implementation> |\` and \`| Last verified | <same day> |\`; Creation date is never touched.
+  // A spec already in Implemented/ was extended: most of it runs, only the new rules are to build.
+  const extended = basename(dirname(specPath)) === "Implemented";
+  return `Implement the agreed spec \`${specPath}\`. Read it and the code its rules land on, then plan the implementation; the plan is the spec implemented, do not restate or rewrite the spec.${extended ? " This spec was implemented, then extended: plan only the lines marked `[new]` or `[changed]`, and the removal of what `[removed]` lines describe; leave the unmarked behaviour as it is. The plan then deletes the `[removed]` lines and the marks from the spec." : ""} The plan must end by ${extended ? "keeping the spec in" : "moving the spec to"} \`${specsDir}/Implemented/\` and setting in its header \`| Status | Implemented |\`, \`| Implementation date | <day of implementation> |\` and \`| Last verified | <same day> |\`; Creation date is never touched.
 ${obsoleteRule(specsDir)}`;
 }
