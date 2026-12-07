@@ -46,6 +46,7 @@ Commands that take a spec accept its number (`/spec agree 0003`) or file name. T
 - The agent reads the whole project, runs only read-only shell commands, and writes only Markdown files in the specs folder — unless the `yolo` setting is on (see Settings).
 - It asks you decisions through `spec_question`, and calls `spec_complete` when the spec is ready: you then pick **Agree**, **Keep discussing** or **Leave**.
 - Before that, it checks the new spec against the existing ones (titles and goals, plus a full read of related `Agreed` / `Implemented` specs) and asks about any contradiction.
+- When the new spec changes what another `Agreed` or `Implemented` spec says, its rules still describe only the final behaviour (no "instead of spec 0012"). The edits to the other specs go in a last section, `## Changes to other specs`: `/spec implement` applies them to those specs and then deletes the section, so the implemented spec holds no reference to behaviour that is gone.
 - It cannot agree a spec or mark one `Implemented` itself; that stays your call.
 - The `/spec` menu only offers `list` and `exit`, plus `agree`, `verify` and `refuse` for the spec in progress once it is written. `verify_oldest`, `implement`, `restore`, `obsolete`, `purge`, `template`, `settings` and refusing or verifying another spec are refused until `/spec exit`.
 
@@ -71,7 +72,7 @@ flowchart LR
 
 ### Verify
 
-`/spec verify` checks an `Implemented` spec against the code, and a `Draft` or `Agreed` spec against the other specs (contradictions, duplicates, missing dependencies): a rule not built yet is not reported. It fixes any spec that drifted. Refused and obsolete specs are skipped.
+`/spec verify` checks an `Implemented` spec against the code, and a `Draft` or `Agreed` spec against the other specs (contradictions, duplicates, missing dependencies): a rule not built yet is not reported. It fixes any spec that drifted. Refused and obsolete specs are skipped. A contradiction listed in `## Changes to other specs` is expected; that section left in an `Implemented` spec is reported.
 
 - `/spec verify` (or `verify` in the `/spec` menu) opens a list of the specs with the `verifyCount` verified longest ago already ticked: Enter on a spec ticks or unticks it, Enter on the first line starts the run. Without an interactive UI, it checks those `verifyCount` specs.
 - `/spec verify_oldest` checks those `verifyCount` specs directly, without the list.
