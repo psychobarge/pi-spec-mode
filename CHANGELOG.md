@@ -1,5 +1,11 @@
 # Changelog
 
+## unreleased
+
+### Added
+
+- A spec that changes what another `Agreed` or `Implemented` spec says no longer writes "instead of spec NNNN" in its rules, which would be false once that spec is updated. Its rules describe only the final behaviour, and the edits to the other specs go in a last section, `## Changes to other specs`. `/spec implement` tells plan mode to apply those edits and then delete the section. `/spec verify` does not report a contradiction listed there, and reports the section if it is still in an `Implemented` spec.
+
 ## 1.1.1
 
 ### Changed
