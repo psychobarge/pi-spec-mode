@@ -1384,6 +1384,20 @@ test("spec, verify and implement prompts forbid reading obsolete specs", async (
   assert.match(implementRequest("specs/0001_spec_a.md", "specs"), /Never read, cite or extend specs in `specs\/Obsolete\/`/);
 });
 
+test("edits to other specs go in a temporary section that implementing applies and deletes", async () => {
+  const h = await obsoleteSetup();
+  await h.commands.spec.handler("start", h.ctx);
+  const spec = await h.prompt();
+  // Rules state the final behaviour: a "instead of spec NNNN" line would be false once the other spec is updated.
+  assert.match(spec, /Rules describe only the behaviour once the spec is implemented: never "instead of"/);
+  assert.match(spec, /add at the very end a section titled exactly `## Changes to other specs`.*Do not edit those specs yourself/);
+  const { verifyContract, implementRequest } = await import("../src/prompts.ts");
+  const verify = verifyContract("specs", "2026-12-07", ["specs/0001_spec_a.md"]);
+  assert.match(verify, /`## Changes to other specs` lists edits.*a contradiction it lists is expected, never a finding/);
+  assert.match(verify, /In an Implemented spec that section is a leftover: report/);
+  assert.match(implementRequest("specs/0001_spec_a.md", "specs"), /applies each of its edits to the spec it names.*then deletes that section/);
+});
+
 test("/spec verify names several specs, and refuses the run when one does not exist", async () => {
   const h = harness();
   await h.fire("session_start");
