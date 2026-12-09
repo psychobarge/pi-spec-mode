@@ -47,6 +47,7 @@ Commands that take a spec accept its number (`/spec agree 0003`) or file name. T
 - It asks you decisions through `spec_question`, and calls `spec_complete` when the spec is ready: you then pick **Agree**, **Keep discussing** or **Leave**.
 - Before that, it checks the new spec against the existing ones (titles and goals, plus a full read of related `Agreed` / `Implemented` specs and of any spec in `specs/Implemented/`) and asks about any contradiction.
 - When the new spec changes what another `Agreed` or `Implemented` spec says, its rules still describe only the final behaviour (no "instead of spec 0012"). The edits to the other specs go in a last section, `## Changes to other specs`: `/spec implement` applies them to those specs and then deletes the section, so the implemented spec holds no reference to behaviour that is gone.
+- A change to a spec's own feature extends that spec, with `[new]`, `[changed]` and `[removed]` marks (a dropped rule keeps its wording); a side effect of another feature goes in that feature's new spec, under `## Changes to other specs`. Never both for the same rule.
 - It cannot agree a spec or mark one `Implemented` itself; that stays your call.
 - The `/spec` menu only offers `list` and `exit`, plus `agree`, `verify` and `refuse` for the spec in progress once it is written. `verify_oldest`, `implement`, `restore`, `obsolete`, `purge`, `template`, `settings` and refusing or verifying another spec are refused until `/spec exit`.
 

@@ -1384,6 +1384,20 @@ test("spec, verify and implement prompts forbid reading obsolete specs", async (
   assert.match(implementRequest("specs/0001_spec_a.md", "specs"), /Never read, cite or extend specs in `specs\/Obsolete\/`/);
 });
 
+test("a change to the spec's own feature extends it, a side effect on another spec goes in the changes section", async () => {
+  const h = await obsoleteSetup();
+  await h.commands.spec.handler("start", h.ctx);
+  const spec = await h.prompt();
+  assert.match(spec, /Extend a spec when the change is to its own feature.*write a new spec with a `## Changes to other specs` section when another feature changes its behaviour as a side effect\. Never both for the same rule\./);
+});
+
+test("a dropped rule of an extended spec keeps its wording under the removed mark", async () => {
+  const h = await obsoleteSetup();
+  await h.commands.spec.handler("start", h.ctx);
+  const spec = await h.prompt();
+  assert.match(spec, /To drop a rule of an extended spec, mark it `\[removed\]` and keep its wording unchanged\./);
+});
+
 test("edits to other specs go in a temporary section that implementing applies and deletes", async () => {
   const h = await obsoleteSetup();
   await h.commands.spec.handler("start", h.ctx);
